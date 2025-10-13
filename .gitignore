@@ -114,7 +114,7 @@ logs
 
 # Prisma
 prisma/dev.db
-prisma/migrations/
+# prisma/migrations/ - migrations should be committed
 
 # TypeScript
 *.tsbuildinfo
