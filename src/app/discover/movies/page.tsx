@@ -25,7 +25,17 @@ export default function MoviesPage() {
   const [showNotification, setShowNotification] = useState(false)
   const [notificationMessage, setNotificationMessage] = useState('')
 
+  // load added movies from localstorage on mount
   useEffect(() => {
+    const savedAddedMovies = localStorage.getItem('addedMovies')
+    if (savedAddedMovies) {
+      try {
+        const movieIds = JSON.parse(savedAddedMovies)
+        setAddedMovies(new Set(movieIds))
+      } catch (error) {
+        console.error('error loading added movies:', error)
+      }
+    }
     loadMovies()
   }, [])
 
@@ -211,14 +221,16 @@ export default function MoviesPage() {
 
       await eventService.createEvent(eventData)
       
-      // Add movie to added set
-      setAddedMovies(prev => new Set(prev).add(selectedMovie.id))
+      // add movie to added set and save to localstorage
+      const updatedAddedMovies = new Set(addedMovies).add(selectedMovie.id)
+      setAddedMovies(updatedAddedMovies)
+      localStorage.setItem('addedMovies', JSON.stringify(Array.from(updatedAddedMovies)))
       
-      // Show success notification
+      // show success notification
       setNotificationMessage(`"${selectedMovie.title}" added to calendar!`)
       setShowNotification(true)
       
-      // Hide notification after 3 seconds
+      // hide notification after 3 seconds
       setTimeout(() => {
         setShowNotification(false)
       }, 3000)

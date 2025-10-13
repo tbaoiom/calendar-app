@@ -25,7 +25,17 @@ export default function GamesPage() {
   const [showNotification, setShowNotification] = useState(false)
   const [notificationMessage, setNotificationMessage] = useState('')
 
+  // load added games from localstorage on mount
   useEffect(() => {
+    const savedAddedGames = localStorage.getItem('addedGames')
+    if (savedAddedGames) {
+      try {
+        const gameIds = JSON.parse(savedAddedGames)
+        setAddedGames(new Set(gameIds))
+      } catch (error) {
+        console.error('error loading added games:', error)
+      }
+    }
     loadGames()
   }, [])
 
@@ -198,14 +208,16 @@ export default function GamesPage() {
 
       await eventService.createEvent(eventData)
       
-      // Add game to added set
-      setAddedGames(prev => new Set(prev).add(selectedGame.id))
+      // add game to added set and save to localstorage
+      const updatedAddedGames = new Set(addedGames).add(selectedGame.id)
+      setAddedGames(updatedAddedGames)
+      localStorage.setItem('addedGames', JSON.stringify(Array.from(updatedAddedGames)))
       
-      // Show success notification
+      // show success notification
       setNotificationMessage(`"${selectedGame.name}" added to calendar!`)
       setShowNotification(true)
       
-      // Hide notification after 3 seconds
+      // hide notification after 3 seconds
       setTimeout(() => {
         setShowNotification(false)
       }, 3000)
@@ -232,27 +244,27 @@ export default function GamesPage() {
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-8">
+      {/* Header */}
+      <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Upcoming Games</h1>
           <p className="text-gray-600">Discover and track upcoming video game releases</p>
-        </div>
+      </div>
 
-        {/* Search */}
-        <div className="mb-8">
-          <div className="relative max-w-md">
+      {/* Search */}
+      <div className="mb-8">
+        <div className="relative max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <Search className="h-5 w-5 text-gray-400" />
             </div>
-            <input
-              type="text"
-              placeholder="Search games..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+          <input
+            type="text"
+            placeholder="Search games..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
               className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
-            />
-          </div>
+          />
         </div>
+      </div>
 
         {/* Loading State */}
         {(loading || searchLoading) ? (
@@ -262,9 +274,9 @@ export default function GamesPage() {
           </div>
         ) : (
           <>
-            {/* Games Grid */}
+      {/* Games Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filteredGames.map((game) => (
+        {filteredGames.map((game) => (
                 <div key={game.id} className="bg-white rounded-lg shadow-sm border overflow-hidden hover:shadow-md transition-shadow relative">
                   <div className="aspect-[2/3] relative">
                     {RAWGService.getCoverUrl(game.background_image) ? (
@@ -277,10 +289,10 @@ export default function GamesPage() {
                       />
                     ) : (
                       <div className="absolute inset-0 bg-gray-200 flex items-center justify-center">
-                        <div className="text-gray-400 text-center">
+              <div className="text-gray-400 text-center">
                           <div className="w-16 h-16 mx-auto mb-2 bg-gray-300 rounded"></div>
                           <p className="text-sm">No Cover</p>
-                        </div>
+              </div>
                       </div>
                     )}
                     
@@ -299,33 +311,33 @@ export default function GamesPage() {
                         <Plus className="w-4 h-4" />
                       </button>
                     )}
-                  </div>
-                  
-                  <div className="p-4">
+            </div>
+            
+            <div className="p-4">
                     <h3 className="font-bold text-lg mb-2 line-clamp-2 text-black">{game.name}</h3>
                     
                     <div className="flex items-center text-sm text-black mb-2">
-                      <div className="flex items-center">
-                        <Calendar className="w-4 h-4 mr-1" />
+                <div className="flex items-center">
+                  <Calendar className="w-4 h-4 mr-1" />
                         {RAWGService.formatReleaseDate(game.released)}
-                      </div>
-                    </div>
-
+                </div>
+              </div>
+              
                     {game.genres && game.genres.length > 0 && (
                       <div className="text-sm text-gray-600 mb-2">
                         <span className="font-medium">Genres:</span> {RAWGService.formatGenres(game.genres)}
-                      </div>
+              </div>
                     )}
 
                     {game.platforms && game.platforms.length > 0 && (
                       <div className="text-sm text-gray-600">
                         <span className="font-medium">Platforms:</span> {RAWGService.formatPlatforms(game.platforms)}
-                      </div>
+              </div>
                     )}
-                  </div>
-                </div>
-              ))}
             </div>
+          </div>
+        ))}
+      </div>
 
             {/* No Results */}
             {filteredGames.length === 0 && !loading && (
@@ -337,43 +349,43 @@ export default function GamesPage() {
           </>
         )}
 
-        {/* Add to Calendar Modal */}
-        {showAddModal && selectedGame && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full mx-4">
+      {/* Add to Calendar Modal */}
+      {showAddModal && selectedGame && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full mx-4">
               <h3 className="text-lg font-bold text-black mb-4">
-                Add &quot;{selectedGame.name}&quot; to Calendar
-              </h3>
-              
-              <div className="space-y-4">
-                <div>
+              Add &quot;{selectedGame.name}&quot; to Calendar
+            </h3>
+            
+            <div className="space-y-4">
+              <div>
                   <label className="block text-sm font-medium text-gray-800 mb-1">
                     Event Date
-                  </label>
-                  <input
-                    type="date"
+                </label>
+                <input
+                  type="date"
                     value={eventFormData.eventDate}
                     onChange={(e) => setEventFormData(prev => ({ ...prev, eventDate: e.target.value }))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900"
-                  />
-                </div>
-                
-                <div>
+                />
+              </div>
+              
+              <div>
                   <label className="block text-sm font-medium text-gray-800 mb-1">
                     Event Time
-                  </label>
+                </label>
                   <input
                     type="time"
                     value={eventFormData.eventTime}
                     onChange={(e) => setEventFormData(prev => ({ ...prev, eventTime: e.target.value }))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900"
                   />
-                </div>
-                
-                <div>
+              </div>
+              
+              <div>
                   <label className="block text-sm font-medium text-gray-800 mb-1">
                     Location (Optional)
-                  </label>
+                </label>
                   <input
                     type="text"
                     value={eventFormData.location}
@@ -381,27 +393,27 @@ export default function GamesPage() {
                     placeholder="Store name or platform"
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900"
                   />
-                </div>
               </div>
-              
-              <div className="flex space-x-3 mt-6">
-                <button
-                  onClick={() => setShowAddModal(false)}
-                  className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
+            </div>
+            
+            <div className="flex space-x-3 mt-6">
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
                   onClick={handleSaveEvent}
                   disabled={isAddingEvent}
                   className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
                 >
                   {isAddingEvent ? 'Adding...' : 'Add Event'}
-                </button>
-              </div>
+              </button>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
         {/* Success/Error Notification */}
         {showNotification && (
