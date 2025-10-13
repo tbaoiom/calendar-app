@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
       count: data.count,
       page: data.page,
       results_count: data.results?.length,
-      first_3_games: data.results?.slice(0, 3).map((g: any) => ({
+      first_3_games: data.results?.slice(0, 3).map((g: { name: string; released: string }) => ({
         name: g.name,
         released: g.released
       }))

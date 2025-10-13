@@ -67,7 +67,7 @@ export interface RAWGResponse {
 }
 
 export class RAWGService {
-  private static async fetchFromRAWG(endpoint: string, params: Record<string, string> = {}): Promise<any> {
+  private static async fetchFromRAWG(endpoint: string, params: Record<string, string> = {}): Promise<RAWGResponse> {
     const url = new URL('/api/rawg', window.location.origin)
     url.searchParams.append('endpoint', endpoint)
     url.searchParams.append('v', '2') // Force cache refresh

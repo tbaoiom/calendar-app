@@ -50,7 +50,7 @@ const loadEventsFromStorage = (): Event[] => {
     
     const parsedEvents = JSON.parse(stored)
     // Convert date strings back to Date objects
-    return parsedEvents.map((event: any) => ({
+    return parsedEvents.map((event: { startDate: string; endDate?: string; createdAt: string; [key: string]: unknown }) => ({
       ...event,
       startDate: new Date(event.startDate),
       endDate: event.endDate ? new Date(event.endDate) : undefined,

@@ -127,7 +127,7 @@ export default function SettingsPage() {
     }
   }, [session])
 
-  const handleSettingChange = (key: keyof SettingsData, value: any) => {
+  const handleSettingChange = (key: keyof SettingsData, value: string | boolean) => {
     setSettings(prev => ({ ...prev, [key]: value }))
     setHasChanges(true)
   }
