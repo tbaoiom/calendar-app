@@ -1,3 +1,5 @@
+import { db } from './db'
+
 export interface Event {
   id: string
   title: string
@@ -8,6 +10,7 @@ export interface Event {
   location?: string
   color: string
   type: 'CUSTOM' | 'HOLIDAY' | 'MOVIE' | 'GAME' | 'CONCERT' | 'SPORTS' | 'CONFERENCE' | 'OTHER'
+  userId?: string
   isRecurring?: boolean
   recurrenceRule?: string
   createdAt: Date
@@ -23,6 +26,7 @@ export interface CreateEventData {
   location?: string
   color: string
   type: 'CUSTOM' | 'HOLIDAY' | 'MOVIE' | 'GAME' | 'CONCERT' | 'SPORTS' | 'CONFERENCE' | 'OTHER'
+  userId?: string
   isRecurring?: boolean
   recurrenceRule?: string
 }
@@ -31,202 +35,160 @@ export interface UpdateEventData extends Partial<CreateEventData> {
   id: string
 }
 
-// Local storage key for events
-const EVENTS_STORAGE_KEY = 'calendar_events'
-
-// Helper functions for localStorage
-const saveEventsToStorage = (events: Event[]) => {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events))
-  }
-}
-
-const loadEventsFromStorage = (): Event[] => {
-  if (typeof window === 'undefined') return []
-  
-  try {
-    const stored = localStorage.getItem(EVENTS_STORAGE_KEY)
-    if (!stored) return []
-    
-    const parsedEvents = JSON.parse(stored)
-    // Convert date strings back to Date objects
-    return parsedEvents.map((event: { startDate: string; endDate?: string; createdAt: string; updatedAt?: string; [key: string]: unknown }) => ({
-      ...event,
-      startDate: new Date(event.startDate),
-      endDate: event.endDate ? new Date(event.endDate) : undefined,
-      createdAt: new Date(event.createdAt),
-      updatedAt: event.updatedAt ? new Date(event.updatedAt) : new Date()
-    }))
-  } catch (error) {
-    console.error('Error loading events from storage:', error)
-    return []
-  }
-}
-
-// Initialize events array with default events if none exist
-const getInitialEvents = (): Event[] => {
-  const storedEvents = loadEventsFromStorage()
-  
-  // If no stored events, return default events
-  if (storedEvents.length === 0) {
-    const defaultEvents: Event[] = [
-      {
-        id: '1',
-        title: 'Team Meeting',
-        description: 'Weekly team standup meeting',
-        startDate: new Date(2024, 8, 26, 10, 0),
-        endDate: new Date(2024, 8, 26, 11, 0),
-        allDay: false,
-        location: 'Conference Room A',
-        color: 'blue',
-        type: 'CUSTOM',
-        createdAt: new Date(),
-        updatedAt: new Date()
-      },
-      {
-        id: '2',
-        title: 'Project Deadline',
-        description: 'Final submission for Q3 project',
-        startDate: new Date(2024, 8, 30),
-        allDay: true,
-        color: 'red',
-        type: 'CUSTOM',
-        createdAt: new Date(),
-        updatedAt: new Date()
-      },
-      {
-        id: '3',
-        title: 'Movie Night - Dune 2',
-        description: 'Watching the new Dune movie with friends',
-        startDate: new Date(2024, 8, 28, 19, 30),
-        endDate: new Date(2024, 8, 28, 22, 0),
-        allDay: false,
-        location: 'AMC Theater',
-        color: 'purple',
-        type: 'MOVIE',
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }
-    ]
-    
-    // Save default events to storage
-    saveEventsToStorage(defaultEvents)
-    return defaultEvents
-  }
-  
-  return storedEvents
-}
-
-// Events array - will be initialized when first accessed
+// events array - will be initialized when first accessed
 let events: Event[] | null = null
 
-// Initialize events if not already done
+// initialize events if not already done
 const initializeEvents = () => {
   if (events === null) {
-    events = getInitialEvents()
+    events = []
   }
   return events
 }
 
 export const eventService = {
-  // Get all events
-  async getEvents(): Promise<Event[]> {
-    const eventsList = initializeEvents()
-    return [...eventsList]
+  // get all events for a user
+  async getEvents(userId?: string): Promise<Event[]> {
+    try {
+      const dbEvents = await db.event.findMany({
+        where: userId ? { userId } : undefined,
+        orderBy: { startDate: 'asc' }
+      })
+      
+      // convert to Event interface format
+      return dbEvents.map(event => ({
+        id: event.id,
+        title: event.title,
+        description: event.description || undefined,
+        startDate: event.startDate,
+        endDate: event.endDate || undefined,
+        allDay: event.allDay,
+        location: event.location || undefined,
+        color: event.color,
+        type: event.type as Event['type'],
+        userId: event.userId || undefined,
+        isRecurring: event.isRecurring,
+        recurrenceRule: event.recurrenceRule || undefined,
+        createdAt: event.createdAt,
+        updatedAt: event.updatedAt
+      }))
+    } catch (error) {
+      console.error('error fetching events from database:', error)
+      return []
+    }
   },
 
-  // Get events for a specific date range
-  async getEventsForDateRange(startDate: Date, endDate: Date): Promise<Event[]> {
-    const eventsList = initializeEvents()
-    return eventsList.filter(event => 
-      event.startDate >= startDate && event.startDate <= endDate
-    )
+  // get events for a specific date range
+  async getEventsForDateRange(startDate: Date, endDate: Date, userId?: string): Promise<Event[]> {
+    try {
+      const allEvents = await this.getEvents(userId)
+      return allEvents.filter(event => 
+        event.startDate >= startDate && event.startDate <= endDate
+      )
+    } catch (error) {
+      console.error('error fetching events for date range:', error)
+      return []
+    }
   },
 
-  // Get events for a specific date
-  async getEventsForDate(date: Date): Promise<Event[]> {
-    const eventsList = initializeEvents()
+  // get events for a specific date
+  async getEventsForDate(date: Date, userId?: string): Promise<Event[]> {
     const startOfDay = new Date(date)
     startOfDay.setHours(0, 0, 0, 0)
     const endOfDay = new Date(date)
     endOfDay.setHours(23, 59, 59, 999)
     
-    return eventsList.filter(event => 
-      event.startDate >= startOfDay && event.startDate <= endOfDay
-    )
+    return this.getEventsForDateRange(startOfDay, endOfDay, userId)
   },
 
-  // Create a new event
+  // create a new event
   async createEvent(eventData: CreateEventData): Promise<Event> {
-    const eventsList = initializeEvents()
-    const newEvent: Event = {
-      id: Date.now().toString(),
-      ...eventData,
-      createdAt: new Date(),
-      updatedAt: new Date()
+    try {
+      const newEvent = await db.event.create({
+        data: {
+          title: eventData.title,
+          description: eventData.description || null,
+          startDate: eventData.startDate,
+          endDate: eventData.endDate || null,
+          allDay: eventData.allDay,
+          location: eventData.location || null,
+          color: eventData.color,
+          type: eventData.type,
+          userId: eventData.userId || null,
+          isRecurring: eventData.isRecurring || false,
+          recurrenceRule: eventData.recurrenceRule || null
+        }
+      })
+
+      return {
+        id: newEvent.id,
+        title: newEvent.title,
+        description: newEvent.description || undefined,
+        startDate: newEvent.startDate,
+        endDate: newEvent.endDate || undefined,
+        allDay: newEvent.allDay,
+        location: newEvent.location || undefined,
+        color: newEvent.color,
+        type: newEvent.type as Event['type'],
+        userId: newEvent.userId || undefined,
+        isRecurring: newEvent.isRecurring,
+        recurrenceRule: newEvent.recurrenceRule || undefined,
+        createdAt: newEvent.createdAt,
+        updatedAt: newEvent.updatedAt
+      }
+    } catch (error) {
+      console.error('error creating event:', error)
+      throw error
     }
-    
-    eventsList.push(newEvent)
-    saveEventsToStorage(eventsList)
-    return newEvent
   },
 
-  // Update an existing event
+  // update an existing event
   async updateEvent(eventData: UpdateEventData): Promise<Event> {
-    const eventsList = initializeEvents()
-    const eventIndex = eventsList.findIndex(e => e.id === eventData.id)
-    if (eventIndex === -1) {
-      throw new Error('Event not found')
-    }
+    try {
+      const { id, ...updateData } = eventData
+      
+      const updatedEvent = await db.event.update({
+        where: { id },
+        data: {
+          ...updateData,
+          description: updateData.description === undefined ? undefined : (updateData.description || null),
+          endDate: updateData.endDate === undefined ? undefined : (updateData.endDate || null),
+          location: updateData.location === undefined ? undefined : (updateData.location || null),
+          recurrenceRule: updateData.recurrenceRule === undefined ? undefined : (updateData.recurrenceRule || null)
+        }
+      })
 
-    const updatedEvent = {
-      ...eventsList[eventIndex],
-      ...eventData,
-      updatedAt: new Date()
+      return {
+        id: updatedEvent.id,
+        title: updatedEvent.title,
+        description: updatedEvent.description || undefined,
+        startDate: updatedEvent.startDate,
+        endDate: updatedEvent.endDate || undefined,
+        allDay: updatedEvent.allDay,
+        location: updatedEvent.location || undefined,
+        color: updatedEvent.color,
+        type: updatedEvent.type as Event['type'],
+        userId: updatedEvent.userId || undefined,
+        isRecurring: updatedEvent.isRecurring,
+        recurrenceRule: updatedEvent.recurrenceRule || undefined,
+        createdAt: updatedEvent.createdAt,
+        updatedAt: updatedEvent.updatedAt
+      }
+    } catch (error) {
+      console.error('error updating event:', error)
+      throw error
     }
-    
-    eventsList[eventIndex] = updatedEvent
-    saveEventsToStorage(eventsList)
-    return updatedEvent
   },
 
-  // Delete an event
+  // delete an event
   async deleteEvent(eventId: string): Promise<void> {
-    const eventsList = initializeEvents()
-    const eventIndex = eventsList.findIndex(e => e.id === eventId)
-    if (eventIndex === -1) {
-      throw new Error('Event not found')
+    try {
+      await db.event.delete({
+        where: { id: eventId }
+      })
+    } catch (error) {
+      console.error('error deleting event:', error)
+      throw error
     }
-    
-    eventsList.splice(eventIndex, 1)
-    saveEventsToStorage(eventsList)
-  },
-
-  // Get event by ID
-  async getEventById(eventId: string): Promise<Event | null> {
-    const eventsList = initializeEvents()
-    return eventsList.find(e => e.id === eventId) || null
   }
 }
-
-export const eventColors = [
-  { name: 'Blue', value: 'blue' },
-  { name: 'Red', value: 'red' },
-  { name: 'Green', value: 'green' },
-  { name: 'Yellow', value: 'yellow' },
-  { name: 'Purple', value: 'purple' },
-  { name: 'Pink', value: 'pink' },
-  { name: 'Orange', value: 'orange' },
-  { name: 'Gray', value: 'gray' }
-]
-
-export const eventTypes = [
-  { name: 'Custom', value: 'CUSTOM' },
-  { name: 'Holiday', value: 'HOLIDAY' },
-  { name: 'Movie', value: 'MOVIE' },
-  { name: 'Game', value: 'GAME' },
-  { name: 'Concert', value: 'CONCERT' },
-  { name: 'Sports', value: 'SPORTS' },
-  { name: 'Conference', value: 'CONFERENCE' },
-  { name: 'Other', value: 'OTHER' }
-]

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useSession } from 'next-auth/react'
 import { X, Save, Trash2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { eventService, eventColors, eventTypes, type Event, type CreateEventData, type UpdateEventData } from '@/lib/events'
@@ -15,6 +16,7 @@ interface EventFormProps {
 }
 
 export default function EventForm({ isOpen, onClose, selectedDate, event, onSave, onDelete }: EventFormProps) {
+  const { data: session } = useSession()
   const [formData, setFormData] = useState<CreateEventData>({
     title: '',
     description: '',
@@ -77,16 +79,22 @@ export default function EventForm({ isOpen, onClose, selectedDate, event, onSave
     try {
       let savedEvent: Event
       
+      // add user id to event data
+      const eventDataWithUser = {
+        ...formData,
+        userId: session?.user?.email
+      }
+      
       if (event) {
-        // Update existing event
+        // update existing event
         const updateData: UpdateEventData = {
           id: event.id,
-          ...formData
+          ...eventDataWithUser
         }
         savedEvent = await eventService.updateEvent(updateData)
       } else {
-        // Create new event
-        savedEvent = await eventService.createEvent(formData)
+        // create new event
+        savedEvent = await eventService.createEvent(eventDataWithUser)
       }
       
       onSave(savedEvent)

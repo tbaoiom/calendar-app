@@ -20,14 +20,16 @@ export default function Home() {
 
   useEffect(() => {
     loadEvents()
-  }, [])
+  }, [session])
 
   const loadEvents = async () => {
     try {
-      const eventsData = await eventService.getEvents()
+      // only load events if user is logged in
+      const userId = session?.user?.email
+      const eventsData = await eventService.getEvents(userId)
       setEvents(eventsData)
     } catch (error) {
-      console.error('Error loading events:', error)
+      console.error('error loading events:', error)
     }
   }
 
